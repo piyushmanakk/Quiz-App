@@ -152,6 +152,23 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
     );
   }
 
+  IconData _getIconData(int codePoint) {
+    switch (codePoint) {
+      case 0xe05e:
+        return Icons.assignment;
+      case 0xef41:
+        return Icons.account_balance;
+      case 0xe56f:
+        return Icons.train;
+      case 0xe433:
+        return Icons.collections_bookmark;
+      case 0xe0b0:
+        return Icons.menu_book_rounded;
+      default:
+        return Icons.help_outline;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -199,7 +216,7 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
             const SizedBox(height: 40),
 
             ..._resources.map((cat) {
-              final icon = IconData(cat['icon'] as int, fontFamily: 'MaterialIcons');
+              final icon = _getIconData(cat['icon'] as int? ?? 0xe0b0);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
