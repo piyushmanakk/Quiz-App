@@ -40,7 +40,7 @@ class _QuizState extends State<Quiz> {
   String? activeDifficulty;
 
   int allocatedTimeSeconds = 0;
-  String activeScreen = 'start-screen'; // Start directly on Dashboard
+  String activeScreen = 'auth-screen'; // Start directly on Auth screen
   String sidebarSelection = 'Dashboard';
 
   // Dark mode
@@ -100,10 +100,10 @@ class _QuizState extends State<Quiz> {
       builder: (ctx) => Container(
         decoration: BoxDecoration(
           color: _isDark ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: const BorderRadius.only(topLeft: Radius.circular(32), topRight: Radius.circular(32)),
+          borderRadius: const BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
           boxShadow: [BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 40)],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,52 +111,36 @@ class _QuizState extends State<Quiz> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Activity Center', style: TextStyle(color: _isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-                    Text('You have 3 new updates today', style: TextStyle(color: _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 13)),
-                  ],
-                ),
+                Text('Notifications',
+                    style: TextStyle(
+                        color: _isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700)),
                 IconButton(
-                  onPressed: () => Navigator.pop(ctx), 
-                  icon: Icon(Icons.close_rounded, color: _isDark ? Colors.white70 : Colors.black54),
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: Icon(Icons.close_rounded,
+                      color: _isDark ? Colors.white70 : Colors.black54),
                 ),
               ],
             ),
-            const SizedBox(height: 32),
-            _buildNotificationItem('New SSC Mock Test added!', '2 hours ago', Icons.bolt_rounded, const Color(0xFF6366F1)),
-            _buildNotificationItem('You scored 88% in Banking Mock.', 'Yesterday', Icons.stars_rounded, const Color(0xFF10B981)),
-            _buildNotificationItem('Daily GK/GS quiz is available.', '1 day ago', Icons.auto_awesome_rounded, const Color(0xFFF59E0B)),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
+            Center(
+              child: Column(
+                children: [
+                  Icon(Icons.notifications_none_rounded, size: 48,
+                      color: _isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                  const SizedBox(height: 12),
+                  Text('No new notifications',
+                      style: TextStyle(
+                          color: _isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildNotificationItem(String title, String time, IconData icon, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: color.withAlpha(20), borderRadius: BorderRadius.circular(16)),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: _isDark ? Colors.white : const Color(0xFF1E293B), fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(time, style: TextStyle(color: _isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w500)),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -168,6 +152,9 @@ class _QuizState extends State<Quiz> {
     final abandonedJson = prefs.getStringList('abandoned_attempts') ?? [];
     setState(() {
       currentUsername = prefs.getString('current_session_user') ?? 'Guest User';
+      if (currentUsername != 'Guest User') {
+        activeScreen = 'start-screen';
+      }
       globalHistory = historyJson
           .map((e) => QuizAttempt.fromJson(json.decode(e) as Map<String, dynamic>))
           .toList();
@@ -211,7 +198,7 @@ class _QuizState extends State<Quiz> {
       currentUsername = 'Guest User';
       globalHistory = []; // Or keep global? Usually history is per user, but here it's globalHistory
       abandonedAttempts = [];
-      activeScreen = 'start-screen';
+      activeScreen = 'auth-screen';
     });
     _saveSession();
   }
@@ -219,22 +206,18 @@ class _QuizState extends State<Quiz> {
   Future<bool> loginUser(String username, String password) async {
     final user = await MongoService.loginUser(username, password);
     if (user != null) {
+      // Build a UserProfile from the server response
+      final profile = UserProfile(
+        username: user['username'] as String? ?? username,
+        email: user['email'] as String? ?? '',
+        phone: user['phone'] as String? ?? '',
+        password: '', // Never store plain password locally
+      );
       setState(() {
-        currentUsername = username;
-        activeScreen = 'start-screen';
-      });
-      _saveSession();
-      return true;
-    }
-    return false;
-  }
-
-  Future<bool> signupUser(UserProfile profile) async {
-    final success = await MongoService.signupUser(profile.toJson());
-    if (success) {
-      setState(() {
-        registeredUsers.add(profile);
         currentUsername = profile.username;
+        // Replace or add this profile in the local list
+        registeredUsers.removeWhere((u) => u.username == profile.username);
+        registeredUsers.add(profile);
         activeScreen = 'start-screen';
       });
       _saveUsersToPrefs();
@@ -242,6 +225,21 @@ class _QuizState extends State<Quiz> {
       return true;
     }
     return false;
+  }
+
+  // Returns null on success or the error message string on failure.
+  Future<String?> signupUser(UserProfile profile) async {
+    final error = await MongoService.signupUser(profile.toJson());
+    if (error == null) {
+      // Success — store profile locally
+      setState(() {
+        registeredUsers.removeWhere((u) => u.username == profile.username);
+        registeredUsers.add(profile);
+      });
+      _saveUsersToPrefs();
+      return null;
+    }
+    return error; // propagate real error to UI
   }
 
 
@@ -466,6 +464,7 @@ class _QuizState extends State<Quiz> {
         screenWidget = AuthScreen(
           onLogin: loginUser,
           onSignup: signupUser,
+          onContinueAsGuest: backToStart,
           isDark: _isDark,
           registeredUsers: registeredUsers,
         );
@@ -524,6 +523,23 @@ class _QuizState extends State<Quiz> {
       ),
       home: LayoutBuilder(
         builder: (context, constraints) {
+          if (activeScreen == 'auth-screen') {
+            return Scaffold(
+              body: Stack(
+                children: [
+                  screenWidget,
+                  Positioned(
+                    top: 24,
+                    right: 24,
+                    child: IconButton(
+                      icon: Icon(_isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, color: titleColor),
+                      onPressed: _toggleTheme,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
           final isMobile = constraints.maxWidth < 1100;
           
           return Scaffold(
@@ -629,7 +645,7 @@ class _QuizState extends State<Quiz> {
                               ),
                             );
                           },
-                          child: Container(
+                          child: SizedBox.expand(
                             key: ValueKey<String>(activeScreen),
                             child: screenWidget,
                           ),
@@ -680,56 +696,65 @@ class _QuizState extends State<Quiz> {
           ),
         ),
         const SizedBox(height: 12),
-        _buildSidebarItem('Dashboard', Icons.grid_view_rounded, backToStart),
-        _buildSidebarItem('Practice', Icons.auto_awesome_mosaic_rounded, () => _navigate('practice-screen', 'Practice')),
-        _buildSidebarItem('Mock Tests', Icons.assignment_turned_in_rounded, () => _navigate('mock-test-screen', 'Mock Tests')),
-        _buildSidebarItem('Resources', Icons.auto_stories_rounded, () => _navigate('resources-screen', 'Resources')),
-        _buildSidebarItem('Analytics', Icons.analytics_rounded, viewHistory),
-        _buildSidebarItem('Bookmarks', Icons.bookmarks_rounded,
-            () => _navigate('bookmarks-screen', 'Bookmarks'),
-            badge: abandonedAttempts.length),
-        _buildSidebarItem('Profile', Icons.account_circle_rounded, () => _navigate('profile-screen', 'Profile')),
-
-        const Spacer(),
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: _isDark 
-                  ? [const Color(0xFF312E81), const Color(0xFF1E1B4B)]
-                  : [const Color(0xFFEEF2FF), const Color(0xFFE0E7FF)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: accent.withAlpha(40)),
-            ),
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Ready to test?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                const Text('New daily quiz is live!', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () => _navigate('practice-screen', 'Practice'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    elevation: 0,
-                    minimumSize: const Size.fromHeight(36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                _buildSidebarItem('Dashboard', Icons.grid_view_rounded, backToStart),
+                _buildSidebarItem('Practice', Icons.auto_awesome_mosaic_rounded, () => _navigate('practice-screen', 'Practice')),
+                _buildSidebarItem('Mock Tests', Icons.assignment_turned_in_rounded, () => _navigate('mock-test-screen', 'Mock Tests')),
+                _buildSidebarItem('Resources', Icons.auto_stories_rounded, () => _navigate('resources-screen', 'Resources')),
+                _buildSidebarItem('Analytics', Icons.analytics_rounded, viewHistory),
+                _buildSidebarItem('Bookmarks', Icons.bookmarks_rounded,
+                    () => _navigate('bookmarks-screen', 'Bookmarks'),
+                    badge: abandonedAttempts.length),
+                _buildSidebarItem('Profile', Icons.account_circle_rounded, () => _navigate('profile-screen', 'Profile')),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: _isDark 
+                          ? [const Color(0xFF312E81), const Color(0xFF1E1B4B)]
+                          : [const Color(0xFFEEF2FF), const Color(0xFFE0E7FF)],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: accent.withAlpha(40)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Ready to test?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        const Text('New daily quiz is live!', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => _navigate('practice-screen', 'Practice'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            elevation: 0,
+                            minimumSize: const Size.fromHeight(36),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Start Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: const Text('Start Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
+                _buildSidebarItem('Settings', Icons.settings_rounded, () => _navigate('settings-screen', 'Settings')),
+                _buildSidebarItem('Support', Icons.help_center_rounded, () => _navigate('support-screen', 'Support')),
+                const SizedBox(height: 24),
               ],
             ),
           ),
         ),
-        _buildSidebarItem('Settings', Icons.settings_rounded, () => _navigate('settings-screen', 'Settings')),
-        _buildSidebarItem('Support', Icons.help_center_rounded, () => _navigate('support-screen', 'Support')),
-        const SizedBox(height: 24),
       ],
     );
   }

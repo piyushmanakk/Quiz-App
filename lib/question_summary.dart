@@ -8,7 +8,8 @@ class QuestionSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
-      physics: const BouncingScrollPhysics(),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: summaryData.length,
       itemBuilder: (ctx, index) {
         final data = summaryData[index];

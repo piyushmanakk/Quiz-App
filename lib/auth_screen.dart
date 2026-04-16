@@ -6,12 +6,14 @@ class AuthScreen extends StatefulWidget {
     super.key,
     required this.onLogin,
     required this.onSignup,
+    required this.onContinueAsGuest,
     required this.isDark,
     required this.registeredUsers,
   });
 
   final Future<bool> Function(String username, String password) onLogin;
-  final Future<bool> Function(UserProfile profile) onSignup;
+  final Future<String?> Function(UserProfile profile) onSignup;
+  final VoidCallback onContinueAsGuest;
   final bool isDark;
   final List<UserProfile> registeredUsers;
 
@@ -23,52 +25,70 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _isLoading = false;
   final _formKey = GlobalKey<FormState>();
-  
+
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   Color get _card => widget.isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get _title => widget.isDark ? const Color(0xFFF1F5F9) : const Color(0xFF111827);
   Color get _sub => widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF4B5563);
   Color get _accent => const Color(0xFF6366F1);
 
-  Future<void> _submit() async {
+  Future<void> _submitLogin() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
+    final success = await widget.onLogin(
+      _usernameController.text.trim(),
+      _passwordController.text,
+    );
 
-    if (_isLogin) {
-      final success = await widget.onLogin(
-        _usernameController.text,
-        _passwordController.text,
-      );
-
-      if (!success) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Invalid username or password')),
-          );
-        }
-      }
-    } else {
-      // Signup
-      final newUser = UserProfile(
-        username: _usernameController.text,
-        email: _emailController.text,
-        phone: _phoneController.text,
-        password: _passwordController.text,
-      );
-      final success = await widget.onSignup(newUser);
-      if (!success && mounted) {
+    if (!success) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Signup failed. Username might be taken.')),
+          const SnackBar(content: Text('Invalid username or password')),
         );
       }
     }
-    
     if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _submitSignup() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
+
+    final newUser = UserProfile(
+      username: _usernameController.text.trim(),
+      email: _emailController.text.trim(),
+      phone: _phoneController.text.trim(),
+      password: _passwordController.text,
+    );
+    final error = await widget.onSignup(newUser);
+
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: const Color(0xFFEF4444)),
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registration successful! Please sign in.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      setState(() => _isLogin = true);
+    }
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -96,9 +116,9 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                _isLogin 
-                  ? 'Sign in to continue your progress' 
-                  : 'Join the community of top percentile students',
+                _isLogin
+                    ? 'Sign in to continue your progress'
+                    : 'Join the community of top percentile students',
                 style: TextStyle(color: _sub),
                 textAlign: TextAlign.center,
               ),
@@ -139,7 +159,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 32),
                     ElevatedButton(
-                      onPressed: _submit,
+                      onPressed: _isLoading ? null : (_isLogin ? _submitLogin : _submitSignup),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _accent,
                         foregroundColor: Colors.white,
@@ -147,20 +167,24 @@ class _AuthScreenState extends State<AuthScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         elevation: 0,
                       ),
-                      child: _isLoading 
-                        ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text(
-                            _isLogin ? 'Sign In' : 'Create Account',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 24,
+                              width: 24,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : Text(
+                              _isLogin ? 'Sign In' : 'Create Account',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
                     ),
                     const SizedBox(height: 24),
                     TextButton(
                       onPressed: () => setState(() => _isLogin = !_isLogin),
                       child: Text(
-                        _isLogin 
-                          ? "Don't have an account? Sign Up" 
-                          : "Already have an account? Sign In",
+                        _isLogin
+                            ? "Don't have an account? Sign Up"
+                            : "Already have an account? Sign In",
                         style: TextStyle(color: _accent, fontWeight: FontWeight.bold),
                       ),
                     ),

@@ -62,3 +62,7 @@ android/app/build/
 # Platform specific
 *.lock
 pubspec.lock
+
+# Backend
+backend/node_modules
+backend/.env

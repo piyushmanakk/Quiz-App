@@ -19,9 +19,9 @@ class UserProfile {
   };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
-    username: json['username'] as String,
-    email: json['email'] as String,
-    phone: json['phone'] as String,
-    password: json['password'] as String,
+    username: json['username'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    password: json['password'] as String? ?? '',
   );
 }
