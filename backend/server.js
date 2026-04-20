@@ -8,6 +8,7 @@ const cors = require('cors');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const MONGODB_URI = process.env.MONGODB_URI;
 
 const allowedOrigins = [
   'http://localhost:3000',
@@ -30,16 +31,10 @@ app.use(cors({
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-console.log('Mongo URI:', process.env.MONGODB_URI);
-
-
-mongoose
-  .connect(process.env.MONGODB_URI)
-  .then(() => console.log('Connected to MongoDB Atlas'))
-  .catch((error) => {
-    console.error('MongoDB connection error:');
-    console.error(error);
-  });
+if (!MONGODB_URI) {
+  console.error('Missing MONGODB_URI environment variable.');
+  process.exit(1);
+}
 
 const resourceSchema = new mongoose.Schema(
   {},
@@ -68,11 +63,20 @@ function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
+function requireMongoConnection(req, res, next) {
+  if (mongoose.connection.readyState === 1) {
+    return next();
+  }
+  return res.status(503).json({
+    message: 'Database not connected. Please try again shortly.',
+  });
+}
+
 app.get('/', (req, res) => {
   res.send('Quiz App Backend is running');
 });
 
-app.get('/api/resources', async (req, res) => {
+app.get('/api/resources', requireMongoConnection, async (req, res) => {
 
 
   try {
@@ -85,18 +89,22 @@ app.get('/api/resources', async (req, res) => {
   }
 });
 
-app.post('/api/auth/signup', async (req, res) => {
+app.post('/api/auth/signup', requireMongoConnection, async (req, res) => {
   try {
     const { username, email, phone, password } = req.body ?? {};
+    const normalizedUsername = username?.trim();
 
-    if (!username || !password) {
+    if (!normalizedUsername || !password) {
       return res
         .status(400)
         .json({ message: 'Username and password are required' });
     }
 
     // Case-insensitive search
-    const usernameRegex = new RegExp(`^${username.trim().replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`, 'i');
+    const usernameRegex = new RegExp(
+      `^${normalizedUsername.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`,
+      'i',
+    );
 
     const existingUser = await User.findOne({ username: usernameRegex }).lean();
     if (existingUser) {
@@ -104,7 +112,7 @@ app.post('/api/auth/signup', async (req, res) => {
     }
 
     const user = await User.create({
-      username,
+      username: normalizedUsername,
       email: email ?? '',
       phone: phone ?? '',
       password: hashPassword(password),
@@ -117,22 +125,32 @@ app.post('/api/auth/signup', async (req, res) => {
     });
   } catch (error) {
     console.error('Signup failed:', error);
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'Username already exists' });
+    }
+    if (error?.name === 'ValidationError') {
+      return res.status(400).json({ message: 'Invalid signup data' });
+    }
     return res.status(500).json({ message: 'Signup failed' });
   }
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', requireMongoConnection, async (req, res) => {
   try {
     const { username, password } = req.body ?? {};
+    const normalizedUsername = username?.trim();
 
-    if (!username || !password) {
+    if (!normalizedUsername || !password) {
       return res
         .status(400)
         .json({ message: 'Username and password are required' });
     }
 
     // Case-insensitive search
-    const usernameRegex = new RegExp(`^${username.trim().replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`, 'i');
+    const usernameRegex = new RegExp(
+      `^${normalizedUsername.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')}$`,
+      'i',
+    );
 
     const user = await User.findOne({
       username: usernameRegex,
@@ -160,8 +178,18 @@ app.use((req, res) => {
 });
 
 
+async function startServer() {
+  try {
+    await mongoose.connect(MONGODB_URI);
+    console.log('Connected to MongoDB Atlas');
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('MongoDB connection error:');
+    console.error(error);
+    process.exit(1);
+  }
+}
 
-app.listen(PORT, () => {
-
-  console.log(`Server is running on port ${PORT}`);
-});
+startServer();
