@@ -13,13 +13,11 @@ class MongoService {
     if (_configuredBaseUrl.isNotEmpty) {
       return _configuredBaseUrl;
     }
-
-    if (kIsWeb) {
-      return '${Uri.base.scheme}://${Uri.base.host}:5001';
-    }
-
-    return 'http://localhost:5001';
+    // Always use the live Render backend by default
+    return 'https://quiz-app-1-ka2i.onrender.com';
   }
+
+
 
   static Future<void> connect() async {}
 
