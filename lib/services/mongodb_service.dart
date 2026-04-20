@@ -10,12 +10,14 @@ class MongoService {
   );
 
   static String get baseUrl {
-    if (_configuredBaseUrl.isNotEmpty) {
-      return _configuredBaseUrl;
-    }
-    // Always use the live Render backend by default
-    return 'https://quiz-app-1-ka2i.onrender.com';
+    String url = _configuredBaseUrl.isNotEmpty 
+        ? _configuredBaseUrl 
+        : 'https://quiz-app-1-ka2i.onrender.com';
+    
+    // REMOVE PORT 5001 - Render does not use it!
+    return url.replaceAll(':5001', '');
   }
+
 
 
 
