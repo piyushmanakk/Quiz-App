@@ -1,16 +1,78 @@
-# quiz
+# 🧠 Quiz App
 
-A new Flutter project.
+A modern, full-stack Quiz Application built with **Flutter** and **Node.js**. This app allows users to test their knowledge across various topics with a smooth, interactive experience.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 🚀 Features
 
-A few resources to get you started if this is your first Flutter project:
+- **User Authentication**: Secure Signup and Login (SHA256 Hashing).
+- **Interactive Quiz Interface**: Responsive UI for a seamless experience.
+- **Backend API**: Robust Node.js/Express server linked to MongoDB Atlas.
+- **Cross-Platform**: Works on Android, iOS, and Web.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🛠️ Technology Stack
+
+- **Frontend**: [Flutter](https://flutter.dev/)
+- **Backend**: [Node.js](https://nodejs.org/) & [Express](https://expressjs.com/)
+- **Database**: [MongoDB Atlas](https://www.mongodb.com/atlas)
+- **State Management**: Provider / Clean Architecture
+
+---
+
+## ⚙️ Setup & Installation
+
+### 1. Backend Setup
+Navigate to the `backend` directory and install dependencies:
+```bash
+cd backend
+npm install
+```
+
+Create a `.env` file in the `backend` folder:
+```env
+PORT=5001
+MONGODB_URI=your_mongodb_connection_string
+```
+
+Start the backend server:
+```bash
+node server.js
+```
+
+### 2. Frontend Setup
+From the root directory, fetch Flutter dependencies:
+```bash
+flutter pub get
+```
+
+Run the application:
+```bash
+# For Chrome
+flutter run -d chrome
+
+# For Android/iOS
+flutter run
+```
+
+---
+
+## 📝 Environment Configuration
+
+The backend connects to MongoDB Atlas. Ensure your IP address is whitelisted in your Atlas Dashboard.
+
+For Flutter Web debugging, the backend is configured to allow CORS from all `localhost` ports.
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+---
+
+## 📄 License
+
+This project is licensed under the ISC License.

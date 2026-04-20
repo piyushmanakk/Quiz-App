@@ -1,7 +1,9 @@
 require('dotenv').config();
 const crypto = require('crypto');
 const express = require('express');
+const path = require('path');
 const mongoose = require('mongoose');
+
 const cors = require('cors');
 
 const app = express();
@@ -16,7 +18,7 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:')) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -24,9 +26,12 @@ app.use(cors({
   },
   credentials: true,
 }));
+
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
 console.log('Mongo URI:', process.env.MONGODB_URI);
+
 
 mongoose
   .connect(process.env.MONGODB_URI)
@@ -68,7 +73,10 @@ app.get('/', (req, res) => {
 });
 
 app.get('/api/resources', async (req, res) => {
+
+
   try {
+
     const resources = await Resource.find({}).lean();
     res.json(resources);
   } catch (error) {
@@ -146,6 +154,14 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// Catch-all: serve frontend for any other routes
+app.use((req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+
+
 app.listen(PORT, () => {
+
   console.log(`Server is running on port ${PORT}`);
 });
